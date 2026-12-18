@@ -62,7 +62,6 @@ struct AssetCell: View {
             .scaleEffect(isSelected ? 0.94 : 1.0)
             .shadow(color: Color.black.opacity(isSelected ? 0.35 : 0), radius: 10, x: 0, y: 4)
             .animation(.spring(response: 0.32, dampingFraction: 0.72), value: isSelected)
-        }
     }
 
     // MARK: - 缩略图
