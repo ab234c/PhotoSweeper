@@ -33,10 +33,13 @@ jobs:
         run: |
           xcodegen generate --spec project.yml
           ls -la
+          xcodebuild -list -project PhotoSweeper.xcodeproj
 
       - name: Archive (unsigned)
         run: |
           set -o pipefail
+          LOG="$RUNNER_TEMP/archive.log"
+          set +e
           xcodebuild archive \
             -project PhotoSweeper.xcodeproj \
             -scheme PhotoSweeper \
@@ -48,7 +51,27 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            ONLY_ACTIVE_ARCH=NO
+            ONLY_ACTIVE_ARCH=NO 2>&1 | tee "$LOG"
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            echo "===== 编译失败，退出码 $STATUS ====="
+            # 把真正的错误行抛成注解，便于在运行页面直接看到
+            grep -E "(error:|fatal error:|❌|The following build commands failed)" "$LOG" | head -15 | while IFS= read -r line; do
+              echo "::error title=builderror::$line"
+            done
+            {
+              echo '### xcodebuild 错误摘要'
+              echo '```'
+              grep -E "(error:|fatal error:|The following build commands failed)" "$LOG" | head -40
+              echo '```'
+              echo '### 日志尾部'
+              echo '```'
+              tail -60 "$LOG"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit "$STATUS"
+          fi
+          echo "Archive succeeded"
 
       - name: Package IPA
         run: |
