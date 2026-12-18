@@ -45,6 +45,8 @@ final class PhotoLibraryService: @unchecked Sendable {
     // MARK: - 有限访问
 
     /// 弹出系统「选择更多照片」面板（有限授权模式下使用）
+    /// 说明：`presentLimitedLibraryPicker(from:)` 在不同 SDK 版本中符号不稳定，
+    /// 这里用 ObjC 运行时按 selector 调用，取不到时兜底跳系统设置页。
     @MainActor
     func presentLimitedLibraryPicker() {
         guard let scene = UIApplication.shared.connectedScenes
@@ -52,6 +54,7 @@ final class PhotoLibraryService: @unchecked Sendable {
             .first(where: { $0.activationState == .foregroundActive }),
             let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first,
             let root = window.rootViewController else {
+            openSystemSettings()
             return
         }
 
@@ -59,7 +62,21 @@ final class PhotoLibraryService: @unchecked Sendable {
         while let presented = top.presentedViewController {
             top = presented
         }
-        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: top)
+
+        let selector = NSSelectorFromString("presentLimitedLibraryPickerFromViewController:")
+        let library = PHPhotoLibrary.shared()
+        if library.responds(to: selector) {
+            _ = library.perform(selector, with: top)
+        } else {
+            openSystemSettings()
+        }
+    }
+
+    /// 跳转本 App 的系统设置页
+    @MainActor
+    func openSystemSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
     }
 }
 
