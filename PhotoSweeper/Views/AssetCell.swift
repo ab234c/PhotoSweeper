@@ -10,12 +10,22 @@ struct AssetCell: View {
     let height: CGFloat
     let isSelected: Bool
     let onTap: () -> Void
+    let onLongPress: () -> Void
 
     @State private var image: UIImage?
     @State private var loadFailed = false
 
     var body: some View {
-        Button(action: onTap) {
+        cellContent
+            .contentShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
+            .onTapGesture { onTap() }
+            .onLongPressGesture(minimumDuration: 0.32) { onLongPress() }
+            .task(id: item.id) {
+                await loadThumbnail()
+            }
+    }
+
+    private var cellContent: some View {
             ZStack {
                 RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
                     .fill(AppTheme.cellPlaceholder)
@@ -52,11 +62,6 @@ struct AssetCell: View {
             .scaleEffect(isSelected ? 0.94 : 1.0)
             .shadow(color: Color.black.opacity(isSelected ? 0.35 : 0), radius: 10, x: 0, y: 4)
             .animation(.spring(response: 0.32, dampingFraction: 0.72), value: isSelected)
-            .contentShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .task(id: item.id) {
-            await loadThumbnail()
         }
     }
 

@@ -263,11 +263,16 @@ final class LibraryViewModel: ObservableObject {
     // MARK: - 删除
 
     func deleteSelected() async {
-        let identifiers = selectedIDs
-        guard !identifiers.isEmpty, !isDeleting else { return }
+        let items = allItems.filter { selectedIDs.contains($0.id) }
+        await delete(items: items)
+    }
 
-        let assets = allItems.filter { identifiers.contains($0.id) }.map(\.asset)
-        guard !assets.isEmpty else { return }
+    /// 删除指定项目（网格批量删除与预览页单项删除共用）
+    func delete(items: [MediaItem]) async {
+        guard !items.isEmpty, !isDeleting else { return }
+
+        let identifiers = Set(items.map(\.id))
+        let assets = items.map(\.asset)
 
         isDeleting = true
         defer { isDeleting = false }
@@ -279,7 +284,7 @@ final class LibraryViewModel: ObservableObject {
 
             withAnimation(.easeInOut(duration: 0.28)) {
                 allItems.removeAll { identifiers.contains($0.id) }
-                selectedIDs.removeAll()
+                selectedIDs.subtract(identifiers)
             }
 
             var newIndexMap: [String: Int] = [:]

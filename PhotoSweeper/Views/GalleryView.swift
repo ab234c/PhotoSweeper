@@ -8,6 +8,7 @@ struct GalleryView: View {
     @ObservedObject var viewModel: LibraryViewModel
 
     @State private var showDeleteConfirm = false
+    @State private var previewItem: MediaItem?
 
     private let columnCount = 3
     private let spacing: CGFloat = 6
@@ -23,6 +24,7 @@ struct GalleryView: View {
         VStack(spacing: 0) {
             TopBarView(viewModel: viewModel)
             scanBanner
+            hintRow
 
             grid
 
@@ -40,6 +42,9 @@ struct GalleryView: View {
         }
         .task(id: viewModel.displayedItems.count) {
             prefetchThumbnails()
+        }
+        .fullScreenCover(item: $previewItem) { item in
+            MediaPreviewView(item: item, viewModel: viewModel)
         }
         .onDisappear {
             ThumbnailProvider.shared.stopCachingAll()
@@ -78,8 +83,23 @@ struct GalleryView: View {
         }
     }
 
-    // MARK: - 网格
+    // MARK: - 操作提示
 
+    @ViewBuilder
+    private var hintRow: some View {
+        if !viewModel.displayedItems.isEmpty {
+            HStack(spacing: 5) {
+                Image(systemName: "hand.tap")
+                    .font(.system(size: 9.5, weight: .semibold))
+                Text("长按可预览 · 轻点选中")
+                    .font(.system(size: 10.5))
+            }
+            .foregroundStyle(AppTheme.textTertiary)
+            .padding(.bottom, 6)
+        }
+    }
+
+    // MARK: - 网格
     private var grid: some View {
         ScrollView(.vertical, showsIndicators: false) {
             if viewModel.displayedItems.isEmpty {
@@ -107,12 +127,17 @@ struct GalleryView: View {
                             item: item,
                             width: columnWidth,
                             height: cellHeight(for: item),
-                            isSelected: viewModel.isSelected(item)
-                        ) {
-                            withAnimation(.spring(response: 0.30, dampingFraction: 0.72)) {
-                                viewModel.toggleSelection(item)
+                            isSelected: viewModel.isSelected(item),
+                            onTap: {
+                                withAnimation(.spring(response: 0.30, dampingFraction: 0.72)) {
+                                    viewModel.toggleSelection(item)
+                                }
+                            },
+                            onLongPress: {
+                                UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+                                previewItem = item
                             }
-                        }
+                        )
                     }
                 }
                 .frame(width: columnWidth, alignment: .top)
